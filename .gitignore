@@ -1,0 +1,15 @@
+# QMK build products
+.build/
+*.uf2
+*.hex
+*.bin
+*.elf
+*.map
+compile_commands.json
+
+# Local tooling
+.venv/
+.cache/
+__pycache__/
+.DS_Store
+*.swp
