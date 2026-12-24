@@ -19,6 +19,9 @@ enum layers {
 #define ALT_L   RALT_T(KC_L)
 #define GUI_QUO RGUI_T(KC_QUOT)
 
+enum custom_keycodes { GAME_SPC = SAFE_RANGE };
+#define GAME_SPACE_MS 500
+
 #define NAV_SPC LT(_NAV, KC_SPC)
 #define FUN_TAB LT(_FUNC, KC_TAB)
 #define SYM_ENT LT(_SYM, KC_ENT)
@@ -39,13 +42,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                                    KC_LALT, KC_ESC,  NAV_SPC, FUN_TAB,  SYM_ENT,  NUM_BSP, KC_DEL,  KC_RGUI
     ),
 
-    // Only the eight home row mods change. The layer-tap thumbs stay active.
+    // Plain home row keys and a timed Space/NAV thumb.
     [_GAMING] = LAYOUT(
         _______, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, _______,
         _______, _______, _______, _______, _______, _______,                     _______, _______, _______, _______, _______, _______,
         _______, KC_A,    KC_S,    KC_D,    KC_F,    _______,                     _______, KC_J,    KC_K,    KC_L,    KC_QUOT, _______,
         _______, _______, _______, _______, _______, _______, _______,  _______,  _______, _______, _______, _______, _______, _______,
-                                   _______, _______, _______, _______,  _______,  _______, _______, _______
+                                   _______, _______, GAME_SPC, _______, _______,  _______, _______, _______
     ),
 
     // Hold Space: Vim arrows on H J K L, with Home/PgDn/PgUp/End below.
@@ -86,6 +89,44 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 };
 // clang-format on
 
+static enum { SPACE_IDLE, SPACE_PENDING, SPACE_NAV, SPACE_HELD } game_space;
+static uint16_t space_started;
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (keycode != GAME_SPC) {
+        if (game_space == SPACE_PENDING && record->event.pressed) {
+            game_space = SPACE_NAV;
+        }
+        return true;
+    }
+
+    if (record->event.pressed) {
+        space_started = timer_read();
+        game_space = SPACE_PENDING;
+        // QMK resolves the next key before process_record_user runs.
+        layer_on(_NAV);
+    } else {
+        if (game_space == SPACE_HELD) {
+            unregister_code(KC_SPC);
+        } else {
+            layer_off(_NAV);
+            if (game_space == SPACE_PENDING) {
+                tap_code(KC_SPC);
+            }
+        }
+        game_space = SPACE_IDLE;
+    }
+    return false;
+}
+
+void housekeeping_task_user(void) {
+    if (game_space == SPACE_PENDING && timer_elapsed(space_started) >= GAME_SPACE_MS) {
+        game_space = SPACE_HELD;
+        layer_off(_NAV);
+        register_code(KC_SPC);
+    }
+}
+
 #ifdef OLED_ENABLE
 const char *read_logo(void);
 
@@ -105,7 +146,8 @@ bool oled_task_user(void) {
     };
     oled_write_ln(layer_state_is(_GAMING) ? "Mode: Gaming" : "Mode: Typing", false);
     oled_write("Layer: ", false);
-    oled_write_ln(layer_names[get_highest_layer(layer_state)], false);
+    // Don't display provisional NAV while waiting for a Gaming Space chord.
+    oled_write_ln(layer_names[game_space == SPACE_PENDING ? _GAMING : get_highest_layer(layer_state)], false);
     oled_write_ln(host_keyboard_led_state().caps_lock ? "Caps Lock" : "", false);
     oled_write_ln(is_caps_word_on() ? "Caps Word" : "", false);
     return false;

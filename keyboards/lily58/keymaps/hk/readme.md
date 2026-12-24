@@ -23,7 +23,9 @@ Tap:   Alt   Esc   Space   Tab   |   Enter   Backspace   Delete   GUI
 Hold:              NAV     FUNC  |   SYM     NUM
 ```
 
-Hold a thumb and use the opposite hand. Release it to return to your mode. Space is a layer key when held, even in Gaming.
+Hold a thumb and use the opposite hand. Release it to return to your mode. In Typing, holding Space activates NAV as usual.
+
+In Gaming, tap Space for one space. Press another key within 500 ms while holding Space to use NAV until you release Space. If no other key is pressed during those 500 ms, the keyboard sends Space down and keeps it held until release. Later keys use the Gaming layout.
 
 ```text
 NAV (right, Vim H J K L)             FUNC (right)
